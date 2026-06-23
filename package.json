@@ -1,0 +1,89 @@
+{
+  "name": "secretguard",
+  "displayName": "SecretGuard - Catch Hardcoded Secrets & API Keys",
+  "description": "Flags hardcoded API keys, tokens, private keys, and secrets in your code before they get committed. Catches secrets that AI assistants and quick copy-paste leave behind.",
+  "version": "0.0.1",
+  "publisher": "khushwant-r",
+  "icon": "images/icon.png",
+  "author": {
+    "name": "Khushwant R."
+  },
+  "license": "SEE LICENSE IN LICENSE",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/khushwant666/secretguard.git"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Linters",
+    "Other"
+  ],
+  "keywords": [
+    "ai",
+    "secrets",
+    "api keys",
+    "security",
+    "leak",
+    "credentials",
+    "copilot",
+    "claude",
+    "cursor"
+  ],
+  "activationEvents": [
+    "onLanguage:javascript",
+    "onLanguage:javascriptreact",
+    "onLanguage:typescript",
+    "onLanguage:typescriptreact",
+    "onLanguage:python",
+    "onLanguage:json",
+    "onLanguage:jsonc",
+    "onLanguage:yaml",
+    "onLanguage:dotenv",
+    "onLanguage:plaintext",
+    "onLanguage:shellscript",
+    "onLanguage:go",
+    "onLanguage:java",
+    "onLanguage:ruby",
+    "onLanguage:php"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "secretguard.scanFile",
+        "title": "SecretGuard: Scan Current File"
+      },
+      {
+        "command": "secretguard.scanWorkspace",
+        "title": "SecretGuard: Scan Entire Workspace"
+      }
+    ],
+    "configuration": {
+      "title": "SecretGuard",
+      "properties": {
+        "secretguard.enableOnSave": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically scan a file for hardcoded secrets when it is saved."
+        },
+        "secretguard.scanGenericAssignments": {
+          "type": "boolean",
+          "default": true,
+          "description": "In addition to known provider patterns, aggressively flag any hardcoded value assigned to a secret-looking name (apiKey, token, secret, password, etc.) unless it's an obvious placeholder. Use an inline `secretguard-ignore` comment to silence false positives."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@types/vscode": "^1.85.0",
+    "typescript": "^5.3.3"
+  }
+}
