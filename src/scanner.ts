@@ -37,6 +37,18 @@ function lineContainsIgnoreMarker(document: vscode.TextDocument, offset: number)
   return line.text.includes(IGNORE_MARKER);
 }
 
+/**
+ * True when the string literal at `valueOffset` is a module specifier, i.e. the
+ * text right before it is an import/require/from/include — those are never
+ * secrets (e.g. `import x from 'pkg'`, `require('pkg')`, `@import 'pkg'`).
+ */
+function isModuleSpecifierContext(document: vscode.TextDocument, valueOffset: number): boolean {
+  const pos = document.positionAt(valueOffset);
+  // Text on the line before the opening quote (valueOffset is just inside it).
+  const before = document.lineAt(pos.line).text.slice(0, Math.max(0, pos.character - 1));
+  return /(?:\bfrom|\bimport|\brequire|\binclude|@import)\s*\(?\s*$/.test(before);
+}
+
 function makeDiagnostic(
   document: vscode.TextDocument,
   startOffset: number,
@@ -91,6 +103,19 @@ function looksLikeSecretValue(rawValue: string): boolean {
   }
   if (/\.(png|jpe?g|gif|svg|webp|ico|css|scss|less|js|mjs|cjs|ts|tsx|jsx|json|html|md|txt|ya?ml|xml|py|java|go|rb|php|sql|sh)$/i.test(v)) {
     return false; // file name
+  }
+  // Module specifiers / package names / import paths (e.g. @wm-common/presentation,
+  // @angular/core, lodash/fp, ./utils/helper, com.example.app). These are
+  // lowercase, slash/dot/at separated words — not secrets.
+  if (
+    (v.includes("/") || v.startsWith("@") || v.startsWith(".") || v.includes(".")) &&
+    /^@?\.{0,2}\/?[a-z0-9]+(?:[._/-][a-z0-9]+)*$/.test(v)
+  ) {
+    return false;
+  }
+  // UUIDs / GUIDs are identifiers, not secrets.
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)) {
+    return false;
   }
 
   const hasLower = /[a-z]/.test(v);
@@ -187,6 +212,9 @@ export function scanText(
       }
       if (lineContainsIgnoreMarker(document, valueOffset)) {
         continue;
+      }
+      if (isModuleSpecifierContext(document, valueOffset)) {
+        continue; // import/require/from path, not a secret
       }
       if (!looksLikeSecretValue(value)) {
         continue;
