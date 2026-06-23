@@ -1,66 +1,45 @@
-# SecretGuard — Catch Hardcoded Secrets & API Keys
+# SecretGuard
 
-SecretGuard is a VS Code extension that flags **hardcoded API keys, tokens,
-private keys, and other secrets** in your code before they get committed — the
-kind of thing that quick copy-paste and AI assistants routinely leave behind.
+It's way too easy to leave a secret in your code. You paste an API key "just to
+test it," an AI assistant inlines a real-looking token, or a password slips into
+a config file. The trouble is that once a secret is committed, it's already
+compromised — deleting it later doesn't help, because it lives on in your git
+history.
 
-## Why this exists
+SecretGuard watches for hardcoded secrets while you work and flags them before
+they ever reach a commit. It scans when you open a file and every time you save.
 
-Secrets end up in source code constantly: a key pasted "just to test it," an
-example from docs, or AI-generated code that inlines a real-looking credential.
-Once a secret is committed, it's effectively compromised — even if you delete it
-later, it lives in git history. SecretGuard catches these **as you type and
-save**, so they never reach a commit.
+## What it catches
 
-It checks your code **from outside** any AI's context — the AI that wrote the
-snippet can't reliably police its own output, but a static scan over the final
-file can.
+**Known credentials** (flagged as errors): AWS keys, GitHub and GitLab tokens,
+OpenAI and Anthropic API keys, Stripe keys, Google API keys and OAuth secrets,
+Slack tokens and webhooks, SendGrid, Twilio, npm tokens, private key blocks, and
+JWTs.
 
-## What it detects
+**Anything that looks like a secret** (flagged as warnings): any value assigned
+to a secret-ish name such as `apiKey`, `password`, `token`, `secret`, or
+`clientSecret`. SecretGuard is intentionally aggressive here — it would rather
+flag something you can quickly dismiss than miss a real key. Obvious placeholders
+like `YOUR_API_KEY`, `process.env.X`, `<your-key>`, and `********` are left alone.
 
-**Known provider credentials (reported as errors):**
+Secret values are always shown truncated (like `sk-a…2f`), so the extension never
+prints your full key back at you.
 
-- AWS Access Key IDs
-- GitHub tokens (classic `ghp_…`/`gho_…` and fine-grained `github_pat_…`)
-- GitLab personal access tokens
-- OpenAI (`sk-…`, `sk-proj-…`) and Anthropic (`sk-ant-…`) API keys
-- Stripe secret/restricted keys (`sk_live_…`, `rk_live_…`)
-- Google API keys (`AIza…`) and OAuth client secrets (`GOCSPX-…`)
-- Slack tokens & incoming webhook URLs
-- SendGrid, Twilio, npm tokens
-- Private key blocks (`-----BEGIN … PRIVATE KEY-----`)
-- JSON Web Tokens (JWT) — reported as a warning
+## How to use it
 
-**Generic secret assignments (reported as warnings):**
+There's nothing to set up. Open any code or config file and SecretGuard scans it
+automatically. Findings appear as underlines in the editor and in the Problems
+panel (`Ctrl+Shift+M` / `Cmd+Shift+M`).
 
-Assignments like `apiKey = "…"`, `password: "…"`, `clientSecret = "…"` are
-flagged **aggressively** — *any* hardcoded value assigned to a secret-looking
-name is reported (including weak ones like `password = "password123"`), because
-credentials simply don't belong in source. The only things skipped are obvious
-**placeholders** (`YOUR_API_KEY`, `process.env.X`, `<your-key>`, masks like
-`********`, etc.). Entropy is shown as extra context but is **not** used to hide
-findings — the philosophy is "flag anything that might be a secret, and let the
-developer dismiss false positives" via `secretguard-ignore`.
-
-Findings appear as squiggles (source: `SecretGuard`) in the editor and the
-Problems panel. Secret values are **truncated** in messages (e.g. `sk-a…2f`) so
-the extension never echoes the full secret back.
-
-## How to use (after installing)
-
-It runs automatically:
-
-- **On open** — existing files are scanned immediately.
-- **On save** — re-scanned (toggle with `secretguard.enableOnSave`).
-
-Or run it manually from the Command Palette (`Ctrl+Shift+P`):
+To scan on demand, open the Command Palette (`Ctrl+Shift+P`) and run:
 
 - **SecretGuard: Scan Current File**
 - **SecretGuard: Scan Entire Workspace**
 
-### Ignoring a false positive
+### Got a false positive?
 
-Add an inline comment containing `secretguard-ignore` on the same line:
+Add a comment containing `secretguard-ignore` on the same line and SecretGuard
+will skip it:
 
 ```js
 const sample = "AKIAIOSFODNN7EXAMPLE"; // secretguard-ignore (docs example)
@@ -68,42 +47,17 @@ const sample = "AKIAIOSFODNN7EXAMPLE"; // secretguard-ignore (docs example)
 
 ## Settings
 
-- `secretguard.enableOnSave` (boolean, default `true`) — auto-scan on save.
-- `secretguard.scanGenericAssignments` (boolean, default `true`) — in addition to
-  known provider patterns, aggressively flag any hardcoded value assigned to a
-  secret-looking name. Turn this off if you only want high-confidence provider
-  credentials flagged.
+- `secretguard.enableOnSave` — scan automatically on save (on by default).
+- `secretguard.scanGenericAssignments` — also flag any secret-looking assignment,
+  not just the known provider formats (on by default). Turn it off if you only
+  want high-confidence credentials flagged.
 
-## Running locally (F5)
+## Support
 
-1. `npm install`
-2. Press **F5** to compile and launch an Extension Development Host with
-   SecretGuard loaded.
-3. Open a file and paste a fake key to see the squiggle.
-
-## Packaging & publishing
-
-```bash
-npm install -g @vscode/vsce
-vsce package         # builds a .vsix
-vsce publish         # publishes to the Marketplace (requires publisher + PAT)
-```
-
-## Author
-
-Created and maintained by **Khushwant R.**
+If SecretGuard saved you from a security breach, consider giving it a ⭐ on
+[GitHub](https://github.com/khushwant666/secretguard) and a review on the VS Code
+Marketplace!
 
 ## License
 
-**Proprietary — All Rights Reserved.** The source is published for transparency
-and evaluation only. You may view it and use the official extension from the
-Marketplace, but you may **not** copy, modify, redistribute, or republish it.
-See the [LICENSE](./LICENSE) file for full terms.
-
-## Limitations (v1)
-
-- Detection is pattern/entropy based; it can miss novel secret formats and may
-  occasionally flag a high-entropy non-secret. Tune `entropyThreshold` or use
-  `secretguard-ignore` as needed.
-- It scans open documents and on save; it does not (yet) do a background crawl of
-  every file on disk or scan git history.
+Proprietary — all rights reserved. See [LICENSE](./LICENSE).
