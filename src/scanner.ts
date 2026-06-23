@@ -9,6 +9,9 @@ import {
 /** Inline escape hatch: a line containing this is never flagged. */
 const IGNORE_MARKER = "secretguard-ignore";
 
+/** Matches any single/double/back-quoted string literal (content in group 2). */
+const STRING_LITERAL_REGEX = /(['"`])((?:\\.|(?!\1)[^\\\r\n])*)\1/g;
+
 /**
  * Shannon entropy in bits per character. Random/encoded secrets score high
  * (typically > 4); English words and simple identifiers score low.
@@ -59,6 +62,55 @@ function preview(secret: string): string {
   return `${trimmed.slice(0, 4)}…${trimmed.slice(-2)}`;
 }
 
+/**
+ * Heuristic: does this raw string value *look like* a secret/key/token on its
+ * own, regardless of the variable name it's assigned to? Aggressive by design —
+ * random, mixed-character, high-entropy strings are flagged. Obvious non-secrets
+ * (placeholders, URLs, emails, file paths/names, plain words) are excluded.
+ */
+function looksLikeSecretValue(rawValue: string): boolean {
+  const v = rawValue.trim();
+
+  if (v.length < 10) {
+    return false;
+  }
+  if (/\s/.test(v)) {
+    return false; // secrets don't contain whitespace; sentences do
+  }
+  if (isPlaceholderValue(v)) {
+    return false;
+  }
+  if (/^https?:\/\//i.test(v)) {
+    return false; // URLs (real secrets in URLs are caught by provider rules)
+  }
+  if (/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(v)) {
+    return false; // email address
+  }
+  if (/^[./~\\]/.test(v)) {
+    return false; // file path
+  }
+  if (/\.(png|jpe?g|gif|svg|webp|ico|css|scss|less|js|mjs|cjs|ts|tsx|jsx|json|html|md|txt|ya?ml|xml|py|java|go|rb|php|sql|sh)$/i.test(v)) {
+    return false; // file name
+  }
+
+  const hasLower = /[a-z]/.test(v);
+  const hasUpper = /[A-Z]/.test(v);
+  const hasDigit = /[0-9]/.test(v);
+  const hasSpecial = /[^A-Za-z0-9]/.test(v);
+  const classes = [hasLower, hasUpper, hasDigit, hasSpecial].filter(Boolean).length;
+  const entropy = shannonEntropy(v);
+
+  // Long, fairly random strings (typical tokens/keys).
+  if (v.length >= 16 && entropy >= 3.3) {
+    return true;
+  }
+  // Shorter but clearly mixed (upper+lower+digit / special) and random-ish.
+  if (v.length >= 10 && classes >= 3 && entropy >= 3.3) {
+    return true;
+  }
+  return false;
+}
+
 interface ScanOptions {
   scanGenericAssignments: boolean;
 }
@@ -83,10 +135,10 @@ export function scanText(
   }
 
   // 2) Generic secret-looking assignments. Aggressive by design: any literal
-  //    value assigned to a secret-looking name is flagged unless it's an obvious
+  //    value assigned to a secret-looking name (including compound identifiers
+  //    like snowflakeSecret / dbPassword) is flagged unless it's an obvious
   //    placeholder / env-var reference. Developers silence false positives with
-  //    an inline `secretguard-ignore` comment. Entropy is reported as extra
-  //    context but is NOT used to suppress findings.
+  //    an inline `secretguard-ignore` comment.
   if (options.scanGenericAssignments) {
     GENERIC_ASSIGNMENT_REGEX.lastIndex = 0;
     let match: RegExpExecArray | null;
@@ -107,19 +159,46 @@ export function scanText(
       }
       seen.add(valueOffset);
 
-      const looksHighEntropy = shannonEntropy(value) >= 4.0;
-      const hint = looksHighEntropy
-        ? "Move it to an environment variable or secret manager before committing."
-        : "Hardcoded credentials don't belong in source — move it to an environment variable, even if it looks weak. Add `secretguard-ignore` on this line if it's intentional.";
+      diagnostics.push(
+        makeDiagnostic(
+          document,
+          valueOffset,
+          value.length,
+          `SecretGuard: hardcoded secret detected in "${keyName}" (${preview(value)}).`,
+          vscode.DiagnosticSeverity.Warning
+        )
+      );
+    }
+
+    // 3) Value-based detection. Any string literal whose VALUE looks like a
+    //    secret/key/token is flagged, regardless of the variable name it's
+    //    assigned to (e.g. `const x = "aZ3k9...random..."`).
+    STRING_LITERAL_REGEX.lastIndex = 0;
+    let lit: RegExpExecArray | null;
+    while ((lit = STRING_LITERAL_REGEX.exec(text)) !== null) {
+      const value = lit[2];
+      const valueOffset = lit.index + 1; // skip the opening quote
+
+      if (lit.index === STRING_LITERAL_REGEX.lastIndex) {
+        STRING_LITERAL_REGEX.lastIndex++; // guard against empty-string matches
+      }
+      if (value.length === 0 || seen.has(valueOffset)) {
+        continue;
+      }
+      if (lineContainsIgnoreMarker(document, valueOffset)) {
+        continue;
+      }
+      if (!looksLikeSecretValue(value)) {
+        continue;
+      }
+      seen.add(valueOffset);
 
       diagnostics.push(
         makeDiagnostic(
           document,
           valueOffset,
           value.length,
-          `SecretGuard: "${keyName}" is assigned a hardcoded value (${preview(
-            value
-          )}). ${hint}`,
+          `SecretGuard: this value looks like a secret or key (${preview(value)}).`,
           vscode.DiagnosticSeverity.Warning
         )
       );
@@ -160,9 +239,7 @@ function scanWithRule(
         document,
         valueOffset,
         value.length,
-        `SecretGuard: hardcoded ${rule.label} detected (${preview(
-          value
-        )}). Remove it and rotate the credential — committed secrets are compromised.`,
+        `SecretGuard: hardcoded ${rule.label} detected (${preview(value)}).`,
         severity
       )
     );

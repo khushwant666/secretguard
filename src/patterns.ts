@@ -122,13 +122,17 @@ export const PROVIDER_RULES: SecretRule[] = [
 
 /**
  * Generic "assignment to a secret-looking variable" pattern. Used together with
- * placeholder filtering + entropy scoring in scanner.ts to decide whether the
- * assigned value is really a secret. Reported as a warning.
+ * placeholder filtering in scanner.ts to decide whether the assigned value is
+ * really a secret. Reported as a warning.
+ *
+ * The secret keyword may appear anywhere inside a larger identifier, so
+ * compound/camelCase names like `snowflakeSecret`, `dbPassword`, `myApiKey`,
+ * `userAuthToken` are all caught — not just standalone `secret`/`apiKey`.
  *
  * Captures: group 1 = the key/variable name, group 2 = the quoted value.
  */
 export const GENERIC_ASSIGNMENT_REGEX =
-  /(?:^|[^A-Za-z0-9_])((?:api[_-]?key|apikey|secret|secret[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret|password|passwd|pwd|private[_-]?key|token|credential)s?)\s*[:=]\s*['"]([^'"\n]{6,})['"]/gi;
+  /(?:^|[^A-Za-z0-9_$])([A-Za-z0-9_$]*(?:api[_-]?key|apikey|secret|access[_-]?token|auth[_-]?token|client[_-]?secret|password|passwd|pwd|passphrase|private[_-]?key|token|credential)[A-Za-z0-9_$]*)\s*[:=]\s*['"]([^'"\n]{4,})['"]/gi;
 
 /**
  * Values that are obviously placeholders, not real secrets. Compared

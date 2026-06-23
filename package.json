@@ -2,7 +2,7 @@
   "name": "secretguard-ai",
   "displayName": "SecretGuard - Catch Hardcoded Secrets & API Keys",
   "description": "Flags hardcoded API keys, tokens, private keys, and secrets in your code before they get committed. Catches secrets that AI assistants and quick copy-paste leave behind.",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "publisher": "khushwant-r",
   "icon": "images/icon.png",
   "author": {
