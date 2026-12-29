@@ -2,9 +2,14 @@
 .vscode-test/**
 .github/**
 src/**
+test/**
 out/**/*.map
 node_modules/**
 .gitignore
 .vscodeignore
 tsconfig.json
+eslint.config.mjs
+.prettierrc.json
+CONTRIBUTING.md
+SECURITY.md
 *.vsix

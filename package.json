@@ -1,8 +1,8 @@
 {
   "name": "secretguard-ai",
   "displayName": "SecretGuard - Catch Hardcoded Secrets & API Keys",
-  "description": "Flags hardcoded API keys, tokens, private keys, and secrets in your code before they get committed. Catches secrets that AI assistants and quick copy-paste leave behind.",
-  "version": "0.0.4",
+  "description": "Flags hardcoded API keys, tokens, private keys, connection-string passwords and secrets in your code before they get committed — with context-aware detection that stays quiet on docs examples, fixtures, data files, public keys and hashes.",
+  "version": "0.1.0",
   "publisher": "khushwant-r",
   "icon": "images/icon.png",
   "author": {
@@ -46,7 +46,13 @@
     "onLanguage:go",
     "onLanguage:java",
     "onLanguage:ruby",
-    "onLanguage:php"
+    "onLanguage:php",
+    "onLanguage:markdown",
+    "onLanguage:toml",
+    "onLanguage:ini",
+    "onLanguage:properties",
+    "onLanguage:dockercompose",
+    "onLanguage:xml"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -71,19 +77,65 @@
         "secretguard.scanGenericAssignments": {
           "type": "boolean",
           "default": true,
-          "description": "In addition to known provider patterns, aggressively flag any hardcoded value assigned to a secret-looking name (apiKey, token, secret, password, etc.) unless it's an obvious placeholder. Use an inline `secretguard-ignore` comment to silence false positives."
+          "description": "In addition to known provider patterns, flag hardcoded values assigned to secret-looking names (apiKey, token, secret, password, etc.), including unquoted values in .env/YAML/compose/Markdown, unless the value is an obvious placeholder, docs example, public key or hash. Use an inline `secretguard-ignore` comment to silence a line."
+        },
+        "secretguard.entropyDetection": {
+          "type": "string",
+          "enum": [
+            "contextual",
+            "off"
+          ],
+          "default": "contextual",
+          "description": "High-entropy literal detection. \"contextual\" only flags a high-entropy value when secret-like context (token, secret, auth, api-key, ...) appears just before it; unqualified literals never flag. \"off\" disables entropy detection entirely."
+        },
+        "secretguard.scanTestFixturesAndDataFiles": {
+          "type": "boolean",
+          "default": false,
+          "description": "By default, test fixtures, docs/examples and data files (JSON/CSV/...) are scanned with high-confidence provider rules only, so fixture passwords and benchmark data stay quiet. Enable to run generic/entropy detection there too."
+        },
+        "secretguard.excludePatterns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Extra glob patterns for paths that are never scanned, e.g. [\"src/generated/**\", \"*.snap\"]. Lockfiles, minified/generated files and node_modules/dist/vendor trees are always excluded."
+        },
+        "secretguard.maxFindingsPerFile": {
+          "type": "number",
+          "default": 100,
+          "minimum": 1,
+          "description": "Maximum number of findings reported per file."
+        },
+        "secretguard.maxWorkspaceFiles": {
+          "type": "number",
+          "default": 2000,
+          "minimum": 1,
+          "description": "Maximum number of files examined by \"SecretGuard: Scan Entire Workspace\"."
         }
       }
     }
   },
   "scripts": {
-    "vscode:prepublish": "npm run compile",
+    "vscode:prepublish": "npm run build",
     "compile": "tsc -p ./",
-    "watch": "tsc -watch -p ./"
+    "build": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "typecheck": "tsc --noEmit -p ./",
+    "lint": "eslint src test eslint.config.mjs",
+    "format:check": "prettier --check \"src/**/*.ts\" \"test/**/*.js\" \"*.json\" \"*.md\" \".github/**/*.yml\"",
+    "format": "prettier --write \"src/**/*.ts\" \"test/**/*.js\" \"*.json\" \"*.md\" \".github/**/*.yml\"",
+    "test": "npm run build && node --test test/*.test.js",
+    "package": "vsce package"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@types/node": "^20.11.0",
     "@types/vscode": "^1.85.0",
-    "typescript": "^5.3.3"
+    "@vscode/vsce": "^4.1.1",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "^5.3.3",
+    "typescript-eslint": "^8.79.0"
   }
 }
